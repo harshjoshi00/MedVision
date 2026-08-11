@@ -1,0 +1,13 @@
+# Chest X-ray fine-tuning dataset configuration
+# Focused strictly on Chest X-ray disease detection datasets
+# (NIH ChestX-ray14, CheXpert, VinDr-CXR, RSNA Pneumonia)
+
+datasets:
+  - name: chestxray14
+    root: ./data/chestxray14
+  - name: chexpert
+    root: ./data/chexpert
+  - name: vindr_cxr
+    root: ./data/vindr_cxr
+  - name: rsna_pneumonia
+    root: ./data/rsna_pneumonia

@@ -1,0 +1,4 @@
+# RSNA Pneumonia dataset configuration
+datasets:
+  - name: rsna_pneumonia
+    root: ./data/rsna_pneumonia

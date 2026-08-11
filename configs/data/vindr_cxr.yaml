@@ -1,0 +1,4 @@
+# VinDr-CXR dataset configuration
+datasets:
+  - name: vindr_cxr
+    root: ./data/vindr_cxr

@@ -1,0 +1,4 @@
+# CheXpert dataset configuration
+datasets:
+  - name: chexpert
+    root: ./data/chexpert

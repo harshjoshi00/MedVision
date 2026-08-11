@@ -1,0 +1,40 @@
+# MedVision Foundation Model — Docker Training Image
+# Multi-stage build for optimized image size
+
+FROM nvidia/cuda:12.2.2-cudnn8-devel-ubuntu22.04 AS base
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+
+# System dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 \
+    python3.11-venv \
+    python3-pip \
+    git \
+    curl \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Python 3.11 as default
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1
+
+# Create workspace
+WORKDIR /app
+
+# Install Python dependencies
+COPY pyproject.toml .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -e ".[full]"
+
+# Copy source code
+COPY . .
+
+# Install package in development mode
+RUN pip install --no-cache-dir -e .
+
+# Default: run training
+ENTRYPOINT ["python", "train.py"]

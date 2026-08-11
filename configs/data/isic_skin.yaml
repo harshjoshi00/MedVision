@@ -1,0 +1,4 @@
+# ISIC Skin Lesion dataset configuration
+datasets:
+  - name: isic_skin
+    root: ./data/isic_skin

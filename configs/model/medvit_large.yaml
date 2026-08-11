@@ -1,0 +1,11 @@
+# MedViT-Large: ~110M parameters
+# Maximum accuracy for research — requires multi-GPU
+
+name: medvit_large
+num_classes: 14
+in_channels: 3
+img_size: 224
+embed_dim: 128
+depths: [3, 6, 12, 4]
+num_heads: [4, 8, 16, 32]
+drop_path_rate: 0.3

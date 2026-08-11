@@ -1,0 +1,5 @@
+# Brain MRI dataset configuration (Neuroimaging domain)
+# 4 classes: glioma, meningioma, pituitary, normal
+datasets:
+  - name: brain_mri
+    root: ./data/brain_mri

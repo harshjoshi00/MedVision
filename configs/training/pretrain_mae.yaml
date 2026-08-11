@@ -1,0 +1,28 @@
+# MAE Pretraining configuration
+
+# Optimizer (higher LR for pretraining)
+optimizer: adamw
+lr: 1.5e-4
+weight_decay: 0.05
+
+# Scheduler
+scheduler: cosine_warmup
+warmup_epochs: 10
+min_lr: 1e-6
+
+# Training
+epochs: 200
+batch_size: 64
+num_workers: 4
+grad_accumulation_steps: 2
+grad_clip_norm: 1.0
+
+# AMP
+use_amp: true
+
+# MAE-specific
+pretraining:
+  method: mae
+  mask_ratio: 0.75
+  decoder_dim: 256
+  decoder_depth: 4

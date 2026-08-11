@@ -1,0 +1,7 @@
+# Synthetic dummy dataset configuration for testing
+datasets:
+  - name: dummy
+    root: ./data/dummy
+    num_samples: 200
+    num_classes: 14
+    task_type: multiclass

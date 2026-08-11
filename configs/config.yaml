@@ -1,0 +1,16 @@
+# MedVision Foundation Model — Main Configuration
+# Override any value from CLI: python train.py model=medvit_small training.lr=1e-3
+
+defaults:
+  - model: medvit_base
+  - data: chestxray
+  - training: finetune
+  - _self_
+
+# Global settings
+seed: 42
+output_dir: ./outputs/${now:%Y-%m-%d_%H-%M-%S}
+log_level: INFO
+
+# Optional: resume from checkpoint
+resume_from: null

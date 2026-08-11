@@ -1,0 +1,4 @@
+# PathMNIST pathology dataset configuration
+datasets:
+  - name: pathmnist
+    root: ./data/pathmnist

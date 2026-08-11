@@ -1,0 +1,27 @@
+# BYOL Contrastive Pretraining configuration
+
+# Optimizer
+optimizer: adamw
+lr: 2e-4
+weight_decay: 0.04
+
+# Scheduler
+scheduler: cosine_warmup
+warmup_epochs: 10
+min_lr: 1e-6
+
+# Training
+epochs: 300
+batch_size: 64
+num_workers: 4
+grad_accumulation_steps: 2
+grad_clip_norm: 1.0
+
+# AMP
+use_amp: true
+
+# BYOL-specific
+pretraining:
+  method: byol
+  projection_dim: 256
+  momentum: 0.996

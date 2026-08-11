@@ -1,0 +1,4 @@
+# Retinal OCT dataset configuration
+datasets:
+  - name: retinal_oct
+    root: ./data/retinal_oct

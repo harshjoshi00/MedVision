@@ -1,0 +1,11 @@
+# MedViT-Base: ~60M parameters
+# Balanced performance/efficiency — recommended for most experiments
+
+name: medvit_base
+num_classes: 14
+in_channels: 3
+img_size: 224
+embed_dim: 96
+depths: [3, 4, 8, 3]
+num_heads: [3, 6, 12, 24]
+drop_path_rate: 0.2

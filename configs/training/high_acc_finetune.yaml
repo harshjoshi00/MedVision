@@ -1,0 +1,38 @@
+# High-Accuracy Fine-Tuning Configuration
+# Optimized for maximum medical disease detection accuracy (AUROC, Sensitivity, F1)
+# Uses high resolution (384x384), Asymmetric BCE loss for imbalanced diseases, and layer decay.
+
+# Input resolution & Data
+img_size: 384
+use_clahe: true
+
+# Optimizer
+optimizer: adamw
+lr: 5e-5
+weight_decay: 0.05
+layer_decay: 0.75  # Layer-wise LR decay for fine-tuning pretrained models
+
+# Scheduler
+scheduler: cosine_warmup
+warmup_epochs: 5
+min_lr: 1e-6
+
+# Training
+epochs: 100
+batch_size: 16
+num_workers: 4
+grad_accumulation_steps: 2  # Effective batch size = 32
+grad_clip_norm: 1.0
+
+# AMP Mixed Precision
+use_amp: true
+
+# Loss Function (Asymmetric BCE for severe class imbalance in rare diseases)
+loss: asymmetric_bce
+asymmetric_gamma_neg: 2.0
+asymmetric_gamma_pos: 1.0
+
+# Validation & Early Stopping
+val_every_n_epochs: 1
+early_stopping: true
+patience: 15

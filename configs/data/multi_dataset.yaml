@@ -1,0 +1,25 @@
+# Multi-dataset configuration
+# All 7 datasets for full foundation model training
+# Total: ~700K+ images across 5 clinical domains
+#
+# Storage budget: ~90GB
+# Adjust roots to your local paths
+
+datasets:
+  - name: chestxray14
+    root: ./data/chestxray14
+  - name: chexpert
+    root: ./data/chexpert
+  - name: vindr_cxr
+    root: ./data/vindr_cxr
+  - name: rsna_pneumonia
+    root: ./data/rsna_pneumonia
+  - name: retinal_oct
+    root: ./data/retinal_oct
+  - name: isic_skin
+    root: ./data/isic_skin
+  - name: pathmnist
+    root: ./data/pathmnist
+  - name: brain_mri
+    root: ./data/brain_mri
+
