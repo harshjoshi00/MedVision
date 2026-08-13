@@ -1,39 +1,58 @@
-# Python
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
-*.egg-info/
-dist/
+*.so
+
+# Caches & Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Build & Distribution
 build/
+dist/
+*.egg-info/
 *.egg
 
 # Virtual environments
 .venv/
 venv/
 env/
+ENV/
 
-# IDE
+# IDE & Deployment Caches
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
+.netlify/
 
 # Data (large medical datasets — tracked by DVC or stored externally)
-data/raw/
-data/processed/
-data/cache/
+data/*
+!data/.gitkeep
+!data/README.md
 *.dcm
 *.nii
 *.nii.gz
+*.hd5
+*.h5
 
-# Model artifacts
-outputs/
+# Model artifacts & Checkpoints
+outputs/*
+!outputs/.gitkeep
 checkpoints/
 *.pt
 *.pth
 *.onnx
 *.torchscript
+*.safetensors
+*.bin
 
 # Experiment tracking
 wandb/
@@ -44,14 +63,15 @@ runs/
 logs/
 *.log
 
-# OS
+# OS & System Junk
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Jupyter
+# Jupyter Notebook Caches
 .ipynb_checkpoints/
 
-# Environment
+# Environment Variables
 .env
 .env.local
+.env.*.local

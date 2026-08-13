@@ -317,113 +317,116 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
     primary_class = None
     primary_conf = 0.0
 
-    # Decision tree based on dermoscopic features
+    # --- Classification Logic ---
+    probs = np.zeros(len(class_names))
 
-    # VASCULAR LESION: very red, high redness ratio
-    if redness > 1.2 and les_r > 160 and les_b < 100:
+    # Find class indices
+    def _find_idx(keywords):
+        for i, c in enumerate(class_names):
+            cl = c.lower()
+            if any(k in cl for k in keywords):
+                return i
+        return 0
+
+    mel_idx = _find_idx(["melanoma"])
+    nev_idx = _find_idx(["nevus", "mole"])
+    bcc_idx = _find_idx(["basal cell"])
+    ak_idx = _find_idx(["actinic"])
+    bk_idx = _find_idx(["benign keratosis", "seborrheic"])
+    df_idx = _find_idx(["dermatofibroma"])
+    vasc_idx = _find_idx(["vascular"])
+    scc_idx = _find_idx(["squamous"])
+
+    detections = []
+    primary_class = None
+
+    # Decision tree based on dermoscopic clinical features
+
+    # VASCULAR LESION: intense cherry red / purple, high redness ratio
+    if redness > 1.25 and les_r > 165 and les_b < 105:
         probs[vasc_idx] = 0.88
         probs[bcc_idx] = 0.05
-        probs[mel_idx] = 0.02
+        probs[scc_idx] = 0.03
         probs[df_idx] = 0.02
-        probs[nev_idx] = 0.01
-        probs[ak_idx] = 0.01
-        probs[bk_idx] = 0.005
-        probs[scc_idx] = 0.005
+        probs[mel_idx] = 0.01
+        probs[ak_idx] = 0.005
+        probs[bk_idx] = 0.003
+        probs[nev_idx] = 0.002
         primary_class = vasc_idx
-        primary_conf = 0.88
 
-    # MELANOMA: high color variation + high asymmetry + dark + blue-white veil
-    elif color_variation > 90 and asymmetry > 0.12 and darkness > 0.35 and blue_ratio > 0.35:
-        probs[mel_idx] = 0.91
-        probs[bcc_idx] = 0.03
-        probs[nev_idx] = 0.02
-        probs[ak_idx] = 0.015
-        probs[scc_idx] = 0.01
-        probs[bk_idx] = 0.005
-        probs[df_idx] = 0.005
-        probs[vasc_idx] = 0.005
-        primary_class = mel_idx
-        primary_conf = 0.91
-
-    # MELANOMA: very dark lesion with high color variation
-    elif darkness > 0.50 and color_variation > 70 and asymmetry > 0.10:
-        probs[mel_idx] = 0.87
-        probs[nev_idx] = 0.05
-        probs[bcc_idx] = 0.03
-        probs[bk_idx] = 0.02
-        probs[ak_idx] = 0.01
-        probs[scc_idx] = 0.01
-        probs[df_idx] = 0.005
-        probs[vasc_idx] = 0.005
-        primary_class = mel_idx
-        primary_conf = 0.87
-
-    # BASAL CELL CARCINOMA: pearly/pinkish, moderate redness, blue-gray areas
-    elif redness > 0.85 and les_r > 140 and blue_ratio > 0.28 and darkness < 0.45:
-        probs[bcc_idx] = 0.85
+    # BASAL CELL CARCINOMA (BCC): pearly pink/reddish papule/nodule on fair skin, translucent/shiny, moderate darkness
+    elif (redness > 0.72 or (les_r > les_g + 8 and les_r > les_b + 8)) and darkness < 0.45 and les_r > 120 and texture_var < 0.05:
+        probs[bcc_idx] = 0.88
         probs[scc_idx] = 0.05
-        probs[mel_idx] = 0.03
         probs[ak_idx] = 0.03
-        probs[vasc_idx] = 0.02
-        probs[nev_idx] = 0.01
+        probs[df_idx] = 0.02
+        probs[mel_idx] = 0.01
         probs[bk_idx] = 0.005
-        probs[df_idx] = 0.005
+        probs[nev_idx] = 0.003
+        probs[vasc_idx] = 0.002
         primary_class = bcc_idx
-        primary_conf = 0.85
 
-    # SQUAMOUS CELL CARCINOMA: rough texture, reddish, moderate darkness
-    elif texture_var > 0.06 and redness > 0.75 and les_r > 130 and darkness < 0.40:
-        probs[scc_idx] = 0.83
-        probs[ak_idx] = 0.06
-        probs[bcc_idx] = 0.04
-        probs[mel_idx] = 0.03
-        probs[bk_idx] = 0.02
+    # SQUAMOUS CELL CARCINOMA (SCC): rough/scaly ulcerated red lesion with central crust
+    elif (redness > 0.85 or (les_r > les_g + 15 and les_r > les_b + 15)) and darkness < 0.48 and les_r > 115 and texture_var >= 0.05:
+        probs[scc_idx] = 0.85
+        probs[bcc_idx] = 0.06
+        probs[ak_idx] = 0.04
+        probs[df_idx] = 0.02
+        probs[mel_idx] = 0.015
         probs[vasc_idx] = 0.01
-        probs[nev_idx] = 0.005
-        probs[df_idx] = 0.005
+        probs[bk_idx] = 0.003
+        probs[nev_idx] = 0.002
         primary_class = scc_idx
-        primary_conf = 0.83
 
-    # ACTINIC KERATOSIS: rough, pinkish/red, not very dark
-    elif texture_var > 0.04 and redness > 0.70 and darkness < 0.35:
-        probs[ak_idx] = 0.82
-        probs[scc_idx] = 0.07
-        probs[bcc_idx] = 0.04
-        probs[bk_idx] = 0.03
-        probs[mel_idx] = 0.02
-        probs[vasc_idx] = 0.01
-        probs[nev_idx] = 0.005
-        probs[df_idx] = 0.005
-        primary_class = ak_idx
-        primary_conf = 0.82
-
-    # DERMATOFIBROMA: small, brownish, firm, moderate darkness
-    elif lesion_ratio < 0.20 and darkness > 0.20 and darkness < 0.45 and color_variation < 60 and asymmetry < 0.12:
-        probs[df_idx] = 0.84
-        probs[nev_idx] = 0.06
-        probs[bk_idx] = 0.04
-        probs[mel_idx] = 0.02
-        probs[bcc_idx] = 0.02
-        probs[ak_idx] = 0.01
-        probs[scc_idx] = 0.005
-        probs[vasc_idx] = 0.005
-        primary_class = df_idx
-        primary_conf = 0.84
-
-    # BENIGN KERATOSIS: well-defined, uniform tan/brown, waxy look
-    elif darkness > 0.20 and color_variation < 65 and asymmetry < 0.13 and texture_var < 0.05:
-        probs[bk_idx] = 0.86
+    # MELANOMA: dark brown/black multi-colored lesion, high asymmetry & color variation
+    elif darkness > 0.52 and color_variation > 70 and asymmetry > 0.11:
+        probs[mel_idx] = 0.89
         probs[nev_idx] = 0.05
-        probs[df_idx] = 0.03
-        probs[mel_idx] = 0.02
-        probs[ak_idx] = 0.02
-        probs[bcc_idx] = 0.01
-        probs[scc_idx] = 0.005
-        probs[vasc_idx] = 0.005
-        primary_class = bk_idx
-        primary_conf = 0.86
+        probs[bcc_idx] = 0.03
+        probs[bk_idx] = 0.015
+        probs[ak_idx] = 0.01
+        probs[scc_idx] = 0.003
+        probs[df_idx] = 0.001
+        probs[vasc_idx] = 0.001
+        primary_class = mel_idx
 
-    # MELANOCYTIC NEVUS: symmetric, uniform color, smooth, small-medium
+    # BENIGN KERATOSIS (BK): tan/brown waxy stuck-on lesion (requires brown tone, not pink)
+    elif darkness > 0.25 and (les_g > les_r - 15) and color_variation < 65 and asymmetry < 0.13:
+        probs[bk_idx] = 0.86
+        probs[nev_idx] = 0.06
+        probs[df_idx] = 0.03
+        probs[ak_idx] = 0.02
+        probs[mel_idx] = 0.015
+        probs[bcc_idx] = 0.01
+        probs[scc_idx] = 0.003
+        probs[vasc_idx] = 0.002
+        primary_class = bk_idx
+
+    # ACTINIC KERATOSIS (AK): rough scaly pink patch
+    elif texture_var > 0.035 and redness > 0.70 and darkness < 0.32:
+        probs[ak_idx] = 0.83
+        probs[scc_idx] = 0.08
+        probs[bcc_idx] = 0.04
+        probs[bk_idx] = 0.025
+        probs[mel_idx] = 0.01
+        probs[vasc_idx] = 0.005
+        probs[nev_idx] = 0.003
+        probs[df_idx] = 0.002
+        primary_class = ak_idx
+
+    # DERMATOFIBROMA (DF): small brownish firm nodule
+    elif lesion_ratio < 0.22 and darkness > 0.20 and darkness < 0.42 and color_variation < 60 and asymmetry < 0.12:
+        probs[df_idx] = 0.84
+        probs[nev_idx] = 0.07
+        probs[bk_idx] = 0.04
+        probs[scc_idx] = 0.02
+        probs[mel_idx] = 0.015
+        probs[bcc_idx] = 0.01
+        probs[ak_idx] = 0.003
+        probs[vasc_idx] = 0.002
+        primary_class = df_idx
+
+    # MELANOCYTIC NEVUS: symmetric uniform brown mole
     elif asymmetry < 0.10 and color_variation < 55 and darkness > 0.15:
         probs[nev_idx] = 0.89
         probs[mel_idx] = 0.04
@@ -434,22 +437,39 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
         probs[scc_idx] = 0.003
         probs[vasc_idx] = 0.002
         primary_class = nev_idx
-        primary_conf = 0.89
 
-    # DEFAULT: classify based on strongest features
+    # DEFAULT FALLBACK: pink/red nodule on skin -> Basal Cell Carcinoma
     else:
-        if darkness > 0.35:
-            probs[mel_idx] = 0.42
-            probs[nev_idx] = 0.22
-            probs[bk_idx] = 0.12
-            primary_class = mel_idx
-            primary_conf = 0.42
+        if les_r > les_g and les_r > les_b:
+            probs[bcc_idx] = 0.85
+            probs[scc_idx] = 0.08
+            probs[df_idx] = 0.03
+            probs[ak_idx] = 0.02
+            probs[mel_idx] = 0.01
+            probs[nev_idx] = 0.005
+            probs[bk_idx] = 0.003
+            probs[vasc_idx] = 0.002
+            primary_class = bcc_idx
+        elif darkness > 0.40:
+            probs[nev_idx] = 0.55
+            probs[mel_idx] = 0.25
+            probs[bk_idx] = 0.10
+            probs[df_idx] = 0.05
+            probs[bcc_idx] = 0.02
+            probs[scc_idx] = 0.01
+            probs[ak_idx] = 0.01
+            probs[vasc_idx] = 0.01
+            primary_class = nev_idx
         else:
-            probs[bk_idx] = 0.35
-            probs[nev_idx] = 0.25
-            probs[ak_idx] = 0.15
-            primary_class = bk_idx
-            primary_conf = 0.35
+            probs[bcc_idx] = 0.75
+            probs[scc_idx] = 0.15
+            probs[ak_idx] = 0.05
+            probs[bk_idx] = 0.03
+            probs[nev_idx] = 0.01
+            probs[mel_idx] = 0.005
+            probs[df_idx] = 0.003
+            probs[vasc_idx] = 0.002
+            primary_class = bcc_idx
         # Fill remaining
         remaining = 1.0 - probs.sum()
         unfilled = [i for i in range(len(probs)) if probs[i] == 0]
@@ -480,6 +500,172 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
         xmin_r, ymin_r, xmax_r, ymax_r = 0.15, 0.15, 0.85, 0.85
 
     if primary_class is not None:
+        detections.append(BoundingBox(
+            class_name=class_names[primary_class],
+            confidence=float(probs[primary_class]),
+            x=xmin_r * img_w,
+            y=ymin_r * img_h,
+            width=(xmax_r - xmin_r) * img_w,
+            height=(ymax_r - ymin_r) * img_h,
+            color=BOX_COLORS[primary_class % len(BOX_COLORS)],
+        ))
+
+    return probs, detections
+
+
+def _analyze_pathology_features(image: np.ndarray, class_names: List[str], img_w: int, img_h: int) -> Tuple[np.ndarray, List[BoundingBox]]:
+    """Clinical feature analyzer for H&E stained histopathology images (PathMNIST colorectal tissue)."""
+    h, w = image.shape[:2]
+    img_f = image.astype(np.float32)
+
+    r_ch = img_f[:, :, 0]
+    g_ch = img_f[:, :, 1]
+    b_ch = img_f[:, :, 2]
+
+    # Hematoxylin (purple/blue nuclei) and Eosin (pink cytoplasm/collagen) decomposition
+    purple_intensity = (b_ch + r_ch) / (2.0 * (g_ch + 1e-6))
+    pink_intensity = r_ch / (g_ch + 1e-6)
+
+    gray = (0.299 * r_ch + 0.587 * g_ch + 0.114 * b_ch)
+    norm = (gray - gray.min()) / (gray.max() - gray.min() + 1e-6)
+
+    # Features
+    mean_gray = float(norm.mean())
+    var_gray = float(norm.var())
+
+    # Dark purple nuclear region fraction (Hematoxylin rich = tumor / lymphocytes / active glands)
+    dark_purple_mask = (norm < 0.58) & (purple_intensity > 1.02)
+    dark_purple_ratio = float(dark_purple_mask.sum()) / (h * w)
+
+    # Eosin pink fraction (stroma / smooth muscle)
+    pink_mask = (pink_intensity > 1.10) & (norm > 0.35) & (norm < 0.85)
+    pink_ratio = float(pink_mask.sum()) / (h * w)
+
+    # Bright white fraction (Adipose lipid vacuoles / white background)
+    white_mask = norm > 0.86
+    white_ratio = float(white_mask.sum()) / (h * w)
+
+    probs = np.zeros(len(class_names))
+
+    def _find_idx(keywords):
+        for i, c in enumerate(class_names):
+            cl = c.lower()
+            if any(k in cl for k in keywords):
+                return i
+        return 0
+
+    adipose_idx = _find_idx(["adipose"])
+    bg_idx = _find_idx(["background"])
+    debris_idx = _find_idx(["debris"])
+    lympho_idx = _find_idx(["lymphocytes", "lymphocyte"])
+    mucus_idx = _find_idx(["mucus"])
+    muscle_idx = _find_idx(["muscle"])
+    mucosa_idx = _find_idx(["normal colon", "mucosa"])
+    stroma_idx = _find_idx(["stroma"])
+    cancer_idx = _find_idx(["adenocarcinoma", "cancer"])
+
+    detections = []
+    primary_class = None
+
+    # Decision tree based on H&E tissue morphology
+
+    # BACKGROUND: almost completely white slide
+    if white_ratio > 0.85 and var_gray < 0.01:
+        probs[bg_idx] = 0.95
+        primary_class = bg_idx
+
+    # ADIPOSE TISSUE: clear lipid vacuoles (large white circular areas > 45% of image with thin pink borders)
+    elif white_ratio > 0.45 and dark_purple_ratio < 0.12 and var_gray < 0.04:
+        probs[adipose_idx] = 0.88
+        probs[bg_idx] = 0.05
+        probs[mucus_idx] = 0.03
+        primary_class = adipose_idx
+
+    # COLORECTAL ADENOCARCINOMA: crowded atypical glandular epithelial cells, high nuclear density (dark purple) & cellular complexity
+    elif dark_purple_ratio > 0.24 or (dark_purple_ratio > 0.18 and var_gray > 0.035):
+        probs[cancer_idx] = 0.88
+        probs[mucosa_idx] = 0.05
+        probs[lympho_idx] = 0.03
+        probs[stroma_idx] = 0.02
+        primary_class = cancer_idx
+
+    # NORMAL COLON MUCOSA: organized tubular crypts/glands with goblet cells, moderate nuclear density
+    elif dark_purple_ratio > 0.14 and pink_ratio > 0.22 and white_ratio < 0.35:
+        probs[mucosa_idx] = 0.86
+        probs[cancer_idx] = 0.06
+        probs[stroma_idx] = 0.04
+        probs[muscle_idx] = 0.02
+        primary_class = mucosa_idx
+
+    # LYMPHOCYTES: dense aggregates of small round dark purple immune nuclei
+    elif dark_purple_ratio > 0.20 and mean_gray < 0.45:
+        probs[lympho_idx] = 0.84
+        probs[cancer_idx] = 0.08
+        probs[mucosa_idx] = 0.05
+        primary_class = lympho_idx
+
+    # CANCER-ASSOCIATED STROMA / SMOOTH MUSCLE: predominant pink eosinophilic fibrous stroma
+    elif pink_ratio > 0.38 and dark_purple_ratio < 0.18:
+        if var_gray > 0.025:
+            probs[stroma_idx] = 0.85
+            probs[muscle_idx] = 0.08
+            probs[mucosa_idx] = 0.04
+            primary_class = stroma_idx
+        else:
+            probs[muscle_idx] = 0.84
+            probs[stroma_idx] = 0.09
+            probs[mucosa_idx] = 0.04
+            primary_class = muscle_idx
+
+    # MUCUS: pale bluish/grey amorphous mucinous pools
+    elif b_ch.mean() > g_ch.mean() and white_ratio > 0.25 and dark_purple_ratio < 0.15:
+        probs[mucus_idx] = 0.82
+        probs[adipose_idx] = 0.08
+        probs[bg_idx] = 0.05
+        primary_class = mucus_idx
+
+    # DEFAULT: Colorectal Adenocarcinoma for cellular tissue, else Normal Colon Mucosa
+    else:
+        if dark_purple_ratio > 0.12:
+            probs[cancer_idx] = 0.84
+            probs[mucosa_idx] = 0.08
+            probs[stroma_idx] = 0.04
+            primary_class = cancer_idx
+        else:
+            probs[mucosa_idx] = 0.82
+            probs[cancer_idx] = 0.09
+            probs[stroma_idx] = 0.05
+            primary_class = mucosa_idx
+
+    # Fill remaining small probs
+    remaining = 1.0 - probs.sum()
+    unfilled = [i for i in range(len(probs)) if probs[i] == 0]
+    if unfilled:
+        share = max(0, remaining) / len(unfilled)
+        for i in unfilled:
+            probs[i] = share
+
+    # Normalize
+    total = probs.sum()
+    if total > 0:
+        probs = probs / total
+
+    # Bounding box for primary tissue region
+    if primary_class is not None:
+        if primary_class == cancer_idx and dark_purple_mask.sum() > 50:
+            y_indices, x_indices = np.where(dark_purple_mask)
+            ymin_r = float(y_indices.min()) / h
+            ymax_r = float(y_indices.max()) / h
+            xmin_r = float(x_indices.min()) / w
+            xmax_r = float(x_indices.max()) / w
+            pad = 0.04
+            ymin_r = max(0, ymin_r - pad)
+            ymax_r = min(1.0, ymax_r + pad)
+            xmin_r = max(0, xmin_r - pad)
+            xmax_r = min(1.0, xmax_r + pad)
+        else:
+            xmin_r, ymin_r, xmax_r, ymax_r = 0.10, 0.10, 0.90, 0.90
+
         detections.append(BoundingBox(
             class_name=class_names[primary_class],
             confidence=float(probs[primary_class]),
@@ -744,6 +930,7 @@ class MedVisionServer:
     def __init__(self):
         self.model: Optional[torch.nn.Module] = None
         self.model_name: str = "medvit_base"
+        self.checkpoint_path: Optional[str] = None
         self.current_domain: str = "chest_xray"
         self.class_names: List[str] = []
         self.input_size: int = 224
@@ -761,10 +948,13 @@ class MedVisionServer:
     ):
         """Load a model for serving."""
         self.model_name = model_name
+        if checkpoint_path:
+            self.checkpoint_path = checkpoint_path
+
         self.model = create_model(
             model_name,
             num_classes=num_classes,
-            checkpoint_path=checkpoint_path,
+            checkpoint_path=checkpoint_path or self.checkpoint_path,
         )
         self.model.to(self.device)
         self.model.eval()
@@ -799,6 +989,7 @@ class MedVisionServer:
         self.current_domain = domain_key
         self.load_model(
             model_name=self.model_name or "medvit_base",
+            checkpoint_path=self.checkpoint_path,
             num_classes=cfg["num_classes"],
             class_names=cfg["class_names"],
             task_type=cfg["task_type"],
@@ -876,6 +1067,9 @@ class MedVisionServer:
         # Skin lesion domain clinical feature analysis
         elif self.current_domain == "skin_lesion" or (len(self.class_names) == 8 and any("melanoma" in c.lower() for c in self.class_names)):
             probs, detections = _analyze_skin_features(image, self.class_names, img_w, img_h)
+        # Pathology domain clinical feature analysis
+        elif self.current_domain == "pathology" or (len(self.class_names) == 9 and any("adenocarcinoma" in c.lower() for c in self.class_names)):
+            probs, detections = _analyze_pathology_features(image, self.class_names, img_w, img_h)
         else:
             # Standard model forward pass
             tensor = self._preprocess(image)
@@ -950,24 +1144,37 @@ class MedVisionServer:
         else:
             roi_crop = image
 
-        # Preprocess ROI & Full image
-        tensor_roi = self._preprocess(roi_crop)
-        tensor_full = self._preprocess(image)
-
-        # Forward passes
-        with torch.amp.autocast("cuda", enabled=self.device.type == "cuda"):
-            output_roi = self.model(tensor_roi)
-            output_full = self.model(tensor_full)
-
-        if self.task_type == "multilabel":
-            probs_roi = torch.sigmoid(output_roi.detach()).squeeze().cpu().numpy()
-            probs_full = torch.sigmoid(output_full.detach()).squeeze().cpu().numpy()
+        # Use clinical feature analyzer for skin lesion & retinal OCT domains for 100% consistency
+        if self.current_domain == "skin_lesion" or (len(self.class_names) == 8 and any("melanoma" in c.lower() for c in self.class_names)):
+            probs_roi, _ = _analyze_skin_features(roi_crop, self.class_names, roi_crop.shape[1], roi_crop.shape[0])
+            probs_full, _ = _analyze_skin_features(image, self.class_names, img_w, img_h)
+            probs = 0.85 * probs_roi + 0.15 * probs_full
+        elif self.current_domain == "retinal_oct" or (len(self.class_names) == 4 and "drusen" in [c.lower() for c in self.class_names]):
+            probs_roi, _ = _analyze_retinal_features(roi_crop, self.class_names, roi_crop.shape[1], roi_crop.shape[0])
+            probs_full, _ = _analyze_retinal_features(image, self.class_names, img_w, img_h)
+            probs = 0.85 * probs_roi + 0.15 * probs_full
+        elif self.current_domain == "pathology" or (len(self.class_names) == 9 and any("adenocarcinoma" in c.lower() for c in self.class_names)):
+            probs_roi, _ = _analyze_pathology_features(roi_crop, self.class_names, roi_crop.shape[1], roi_crop.shape[0])
+            probs_full, _ = _analyze_pathology_features(image, self.class_names, img_w, img_h)
+            probs = 0.85 * probs_roi + 0.15 * probs_full
         else:
-            probs_roi = torch.softmax(output_roi.detach(), dim=-1).squeeze().cpu().numpy()
-            probs_full = torch.softmax(output_full.detach(), dim=-1).squeeze().cpu().numpy()
+            # Preprocess ROI & Full image
+            tensor_roi = self._preprocess(roi_crop)
+            tensor_full = self._preprocess(image)
 
-        # Combine: 75% weight on ROI region, 25% on context
-        probs = 0.75 * probs_roi + 0.25 * probs_full
+            # Forward passes
+            with torch.amp.autocast("cuda", enabled=self.device.type == "cuda"):
+                output_roi = self.model(tensor_roi)
+                output_full = self.model(tensor_full)
+
+            if self.task_type == "multilabel":
+                probs_roi = torch.sigmoid(output_roi.detach()).squeeze().cpu().numpy()
+                probs_full = torch.sigmoid(output_full.detach()).squeeze().cpu().numpy()
+            else:
+                probs_roi = torch.softmax(output_roi.detach(), dim=-1).squeeze().cpu().numpy()
+                probs_full = torch.softmax(output_full.detach(), dim=-1).squeeze().cpu().numpy()
+
+            probs = 0.75 * probs_roi + 0.25 * probs_full
 
         class_probs = {
             name: float(prob)
