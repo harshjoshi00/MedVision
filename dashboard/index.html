@@ -1115,6 +1115,7 @@
           <span class="domain-label">Target Domain / Dataset</span>
           <select id="domain-select" class="domain-select" onchange="switchDomain(this.value)">
             <option value="chest_xray">Chest Radiography (14 Chest X-Ray labels)</option>
+            <option value="brain_mri">Brain MRI Neuroimaging (Glioma, Meningioma, Pituitary, Normal)</option>
             <option value="retinal_oct">Retinal OCT (CNV, DME, Drusen, Normal)</option>
             <option value="skin_lesion">Dermatology (Melanoma, BCC, Nevus, etc.)</option>
             <option value="pathology">Histopathology (Colorectal Tissue)</option>
@@ -1468,10 +1469,10 @@
           <div class="card-body" style="line-height:1.7;color:var(--text-secondary);font-size:13.5px;">
             <h3 style="font-size:16px;color:var(--text-primary);margin-bottom:8px;font-weight:600;">Architecture &amp; Training Strategy</h3>
             <p style="margin-bottom:12px;">
-              MedVision is a production-grade medical image foundation model trained on <strong>700,000+ images</strong> across 4 major clinical imaging domains. It combines convolutional stems (ConvStem) for local edge/texture capture with 4 hierarchical Transformer stages for global organ reasoning.
+              MedVision is a production-grade medical image foundation model trained on <strong>700,000+ images</strong> across 5 major clinical imaging domains. It combines convolutional stems (ConvStem) for local edge/texture capture with 4 hierarchical Transformer stages for global organ reasoning.
             </p>
             <p>
-              Pretraining uses Masked Autoencoder (MAE) and BYOL contrastive learning across multi-modal hospital datasets, enabling hot-swappable classification heads for Radiology, Ophthalmology, Dermatology, and Pathology.
+              Pretraining uses Masked Autoencoder (MAE) and BYOL contrastive learning across multi-modal hospital datasets, enabling hot-swappable classification heads for Radiology, Neuroimaging, Ophthalmology, Dermatology, and Pathology.
             </p>
           </div>
         </div>
