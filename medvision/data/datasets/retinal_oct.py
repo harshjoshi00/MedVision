@@ -92,6 +92,7 @@ class RetinalOCTDataset(MedicalImageDataset):
 
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
 
         for class_idx, class_name in enumerate(RETINAL_OCT_CLASSES):
             class_dir = split_dir / class_name
@@ -102,9 +103,17 @@ class RetinalOCTDataset(MedicalImageDataset):
                 if img_path.suffix.lower() in (".jpeg", ".jpg", ".png", ".tif", ".bmp"):
                     self._image_paths.append(str(img_path))
                     self._image_labels.append(class_idx)
+                    # Extract patient ID: e.g. CNV-15494-1.jpeg -> CNV-15494
+                    stem = img_path.stem
+                    pid = stem.rsplit("-", 1)[0] if "-" in stem else stem
+                    self._patient_ids.append(pid)
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.tensor(self._image_labels[index], dtype=torch.long)
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])

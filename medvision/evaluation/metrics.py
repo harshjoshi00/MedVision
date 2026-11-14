@@ -145,13 +145,16 @@ def _multiclass_metrics(
     # Cohen's Kappa (measures agreement beyond chance)
     metrics["cohen_kappa"] = cohen_kappa_score(labels, preds)
 
-    # Multi-class AUROC (one-vs-rest)
+    # Multi-class AUROC (one-vs-rest across valid classes)
     try:
         num_classes = logits.shape[1]
-        labels_onehot = np.eye(num_classes)[labels.astype(int)]
-        metrics["auroc_mean"] = roc_auc_score(
-            labels_onehot, probs, average="macro", multi_class="ovr"
-        )
+        aurocs = []
+        for c in range(num_classes):
+            y_c = (labels.astype(int) == c).astype(int)
+            if len(np.unique(y_c)) == 2:
+                aurocs.append(roc_auc_score(y_c, probs[:, c]))
+        if aurocs:
+            metrics["auroc_mean"] = float(np.mean(aurocs))
     except (ValueError, IndexError):
         pass
 
@@ -239,6 +242,36 @@ def find_optimal_threshold(
             best_threshold = t
 
     return best_threshold, best_score
+
+
+def expected_calibration_error(
+    probs: np.ndarray,
+    labels: np.ndarray,
+    n_bins: int = 10,
+) -> float:
+    """Calculate Expected Calibration Error (ECE) for model calibration."""
+    bin_boundaries = np.linspace(0, 1, n_bins + 1)
+    ece = 0.0
+    for i in range(n_bins):
+        bin_lower, bin_upper = bin_boundaries[i], bin_boundaries[i + 1]
+        if i < n_bins - 1:
+            in_bin = (probs >= bin_lower) & (probs < bin_upper)
+        else:
+            in_bin = (probs >= bin_lower) & (probs <= bin_upper)
+        prop_in_bin = np.mean(in_bin)
+        if prop_in_bin > 0:
+            accuracy_in_bin = np.mean(labels[in_bin])
+            avg_confidence_in_bin = np.mean(probs[in_bin])
+            ece += np.abs(avg_confidence_in_bin - accuracy_in_bin) * prop_in_bin
+    return float(ece)
+
+
+def brier_score(
+    probs: np.ndarray,
+    labels: np.ndarray,
+) -> float:
+    """Calculate Brier Score (Mean Squared Error on probabilities)."""
+    return float(np.mean((probs - labels) ** 2))
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:

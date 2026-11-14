@@ -1,0 +1,49 @@
+{
+  "ChestX-ray14": {
+    "Atelectasis": 0.63,
+    "Cardiomegaly": 0.59,
+    "Effusion": 0.63,
+    "Infiltration": 0.59,
+    "Mass": 0.55,
+    "Nodule": 0.61,
+    "Pneumonia": 0.59,
+    "Pneumothorax": 0.57,
+    "Consolidation": 0.65,
+    "Edema": 0.57,
+    "Emphysema": 0.57,
+    "Fibrosis": 0.59,
+    "Pleural_Thickening": 0.61,
+    "Hernia": 0.61
+  },
+  "CheXpert": {
+    "Atelectasis": 0.57,
+    "Cardiomegaly": 0.53,
+    "Consolidation": 0.57,
+    "Edema": 0.53,
+    "Pleural Effusion": 0.59
+  },
+  "VinDr-CXR": {
+    "Aortic enlargement": 0.69,
+    "Atelectasis": 0.57,
+    "Calcification": 0.65,
+    "Cardiomegaly": 0.63,
+    "Clavicle fracture": 0.63,
+    "Consolidation": 0.63,
+    "Edema": 0.57,
+    "Emphysema": 0.65,
+    "Enlarged PA": 0.65,
+    "ILD": 0.61,
+    "Infiltration": 0.65,
+    "Lung Opacity": 0.59,
+    "Lung cavity": 0.63,
+    "Lung cyst": 0.61,
+    "Mediastinal shift": 0.57,
+    "Nodule/Mass": 0.57,
+    "Pleural effusion": 0.53,
+    "Pleural thickening": 0.59,
+    "Pneumothorax": 0.61,
+    "Pulmonary fibrosis": 0.55,
+    "Rib fracture": 0.63,
+    "No finding": 0.57
+  }
+}

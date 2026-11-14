@@ -81,21 +81,35 @@ class RSNAPneumoniaDataset(MedicalImageDataset):
         # Aggregate: each patient may have multiple bounding boxes
         # We only need the binary label (Target column)
         patient_labels = df.groupby("patientId")["Target"].max().to_dict()
-
         all_patients = list(patient_labels.keys())
+        all_p_labels = [int(patient_labels[p]) for p in all_patients]
 
-        # Split
-        rng = np.random.RandomState(42)
-        indices = rng.permutation(len(all_patients))
-        val_size = int(len(all_patients) * self.val_ratio)
-        test_size = val_size  # Equal val and test
+        # Group-aware stratified split with seed=42
+        from medvision.data.group_split import split_groups, validate_no_group_leakage
+
+        indices = list(range(len(all_patients)))
+        train_idx, val_idx, test_idx = split_groups(
+            indices=indices,
+            groups=all_patients,
+            labels=all_p_labels,
+            val_ratio=self.val_ratio,
+            test_ratio=self.val_ratio,  # Equal val and test
+            seed=42,
+            stratify=True,
+        )
+
+        train_patients = [all_patients[i] for i in train_idx]
+        val_patients = [all_patients[i] for i in val_idx]
+        test_patients = [all_patients[i] for i in test_idx]
+
+        validate_no_group_leakage(train_patients, val_patients, test_patients, entity_name="RSNA Patient")
 
         if self.split == "test":
-            selected = [all_patients[i] for i in indices[:test_size]]
+            selected = test_patients
         elif self.split == "val":
-            selected = [all_patients[i] for i in indices[test_size:test_size + val_size]]
+            selected = val_patients
         else:
-            selected = [all_patients[i] for i in indices[test_size + val_size:]]
+            selected = train_patients
 
         # Find image directory
         img_dir = None
@@ -111,6 +125,7 @@ class RSNAPneumoniaDataset(MedicalImageDataset):
         # Build paths
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
 
         for patient_id in selected:
             # Try different extensions
@@ -126,9 +141,14 @@ class RSNAPneumoniaDataset(MedicalImageDataset):
 
             self._image_paths.append(str(img_path))
             self._image_labels.append(int(patient_labels[patient_id]))
+            self._patient_ids.append(patient_id)
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.tensor(self._image_labels[index], dtype=torch.long)
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])

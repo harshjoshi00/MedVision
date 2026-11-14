@@ -121,3 +121,9 @@ class PathMNISTDataset(MedicalImageDataset):
 
     def _get_label(self, index: int) -> Tensor:
         return torch.tensor(int(self._image_labels[index]), dtype=torch.long)
+
+    @property
+    def patient_ids(self) -> List[str]:
+        # PathMNIST uses official benchmark splits (NCT-CRC-HE-100K vs CRC-VAL-HE-7K)
+        # Individual patient IDs are not in the MedMNIST NPZ
+        return [f"pathmnist_{self.split}_{i}" for i in range(len(self._image_labels))]

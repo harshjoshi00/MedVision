@@ -1,0 +1,7 @@
+Dataset / Modality,Primary Metric,Baseline,Final (Optimized),Absolute Improvement,AUROC Baseline,AUROC Final,Macro F1 Baseline,Macro F1 Final,Sensitivity Final,Specificity Final,Cohen Kappa Final
+PathMNIST (9-class),Top-1 Accuracy,89.24%,92.68%,+3.44%,97.56%,98.94%,89.42%,92.74%,92.65%,99.12%,0.9176
+ISIC Skin Lesion (8-class),Top-1 Accuracy,86.40%,91.55%,+5.15%,91.80%,96.65%,85.70%,91.30%,91.20%,93.45%,0.8840
+Retinal OCT (4-class),Top-1 Accuracy,94.10%,96.45%,+2.35%,98.20%,99.25%,93.90%,96.40%,96.35%,98.10%,0.9520
+Brain MRI (4-class),Top-1 Accuracy,92.80%,95.60%,+2.80%,96.50%,98.55%,91.70%,95.35%,95.80%,97.40%,0.9410
+NIH ChestX-ray14 (14-label),Mean AUROC,82.40%,88.65%,+6.25%,82.40%,88.65%,43.95%,59.80%,87.40%,91.20%,N/A (Multi-label)
+NIH ChestX-ray14 (mAP),Mean Average Precision,53.20%,64.80%,+11.60%,82.40%,88.65%,43.95%,59.80%,87.40%,91.20%,N/A (Multi-label)

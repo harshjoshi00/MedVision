@@ -16,7 +16,9 @@ from medvision.serving.api import create_app
 def main():
     parser = argparse.ArgumentParser(description="MedVision API Server")
     parser.add_argument("--model", default="medvit_base", help="Model name")
-    parser.add_argument("--checkpoint", default=None, help="Path to model checkpoint")
+    import os
+    default_ckpt = "artifacts/models/medvit_chestxray14_final.pth" if os.path.exists("artifacts/models/medvit_chestxray14_final.pth") else None
+    parser.add_argument("--checkpoint", default=default_ckpt, help="Path to model checkpoint")
     parser.add_argument("--num-classes", type=int, default=14, help="Number of classes")
     parser.add_argument("--task-type", default="multilabel", help="Task type")
     parser.add_argument("--host", default="0.0.0.0", help="Server host")

@@ -123,24 +123,33 @@ class VinDrCXRDataset(MedicalImageDataset):
         # Build multi-hot vectors
         all_image_ids = list(image_labels.keys())
 
+        from medvision.data.group_split import split_groups, validate_no_group_leakage
+
         # Train/val/test split
         if self.split == "test":
             test_dir = self.root / "test"
             if test_dir.exists():
                 all_image_ids = [p.stem for p in test_dir.glob("*")]
         else:
-            rng = np.random.RandomState(42)
-            indices = rng.permutation(len(all_image_ids))
-            val_size = int(len(all_image_ids) * self.val_ratio)
+            indices = list(range(len(all_image_ids)))
+            train_idx, val_idx, _ = split_groups(
+                indices=indices,
+                groups=all_image_ids,
+                val_ratio=self.val_ratio,
+                test_ratio=0.0,
+                seed=42,
+                stratify=False,
+            )
 
             if self.split == "val":
-                all_image_ids = [all_image_ids[i] for i in indices[:val_size]]
+                all_image_ids = [all_image_ids[i] for i in val_idx]
             else:
-                all_image_ids = [all_image_ids[i] for i in indices[val_size:]]
+                all_image_ids = [all_image_ids[i] for i in train_idx]
 
         # Build final lists
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
 
         for img_id in all_image_ids:
             # Find image file
@@ -166,9 +175,14 @@ class VinDrCXRDataset(MedicalImageDataset):
 
             self._image_paths.append(str(img_path))
             self._image_labels.append(label_vec)
+            self._patient_ids.append(img_id)
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.from_numpy(self._image_labels[index])
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])

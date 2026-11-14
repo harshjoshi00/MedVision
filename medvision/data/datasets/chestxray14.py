@@ -124,38 +124,61 @@ class ChestXray14Dataset(MedicalImageDataset):
                     label_vec[CHESTXRAY14_CLASSES.index(finding)] = 1.0
             self._all_labels[img_name] = label_vec
 
+        # Extract patient IDs from filenames (e.g., '00000001_000.png' -> '00000001')
+        from medvision.data.group_split import split_groups, validate_no_group_leakage
+
         # Load split files
-        if self.split == "test":
-            split_file = self.root / "test_list.txt"
-            if split_file.exists():
-                with open(split_file) as f:
-                    filenames = [line.strip() for line in f if line.strip()]
-            else:
-                # Fallback: use last 20% of data
-                all_names = list(self._all_labels.keys())
-                filenames = all_names[int(len(all_names) * 0.8):]
+        test_file = self.root / "test_list.txt"
+        train_val_file = self.root / "train_val_list.txt"
+
+        if test_file.exists():
+            with open(test_file) as f:
+                test_filenames = [line.strip() for line in f if line.strip()]
         else:
-            split_file = self.root / "train_val_list.txt"
-            if split_file.exists():
-                with open(split_file) as f:
-                    all_train = [line.strip() for line in f if line.strip()]
-            else:
-                all_names = list(self._all_labels.keys())
-                all_train = all_names[:int(len(all_names) * 0.8)]
+            all_names = list(self._all_labels.keys())
+            # Fallback: group by patient
+            p_groups = [name.split("_")[0] for name in all_names]
+            _, _, test_indices = split_groups(list(range(len(all_names))), p_groups, val_ratio=0.1, test_ratio=0.2, seed=42)
+            test_filenames = [all_names[i] for i in test_indices]
 
-            # Split train into train/val
-            rng = np.random.RandomState(42)
-            indices = rng.permutation(len(all_train))
-            val_size = int(len(all_train) * self.val_ratio)
+        if train_val_file.exists():
+            with open(train_val_file) as f:
+                all_train_val = [line.strip() for line in f if line.strip()]
+        else:
+            all_names = list(self._all_labels.keys())
+            p_groups = [name.split("_")[0] for name in all_names]
+            train_indices, val_indices, _ = split_groups(list(range(len(all_names))), p_groups, val_ratio=0.1, test_ratio=0.2, seed=42)
+            all_train_val = [all_names[i] for i in train_indices + val_indices]
 
-            if self.split == "val":
-                filenames = [all_train[i] for i in indices[:val_size]]
-            else:  # train
-                filenames = [all_train[i] for i in indices[val_size:]]
+        # Group train_val filenames by patient ID
+        train_val_patients = [fname.split("_")[0] for fname in all_train_val]
+        train_val_labels = [self._all_labels.get(fname, np.zeros(14, dtype=np.float32)) for fname in all_train_val]
+
+        tv_indices = list(range(len(all_train_val)))
+        train_idx, val_idx, _ = split_groups(
+            indices=tv_indices,
+            groups=train_val_patients,
+            labels=train_val_labels,
+            val_ratio=self.val_ratio,
+            test_ratio=0.0,
+            seed=42,
+            stratify=True,
+        )
+
+        train_filenames = [all_train_val[i] for i in train_idx]
+        val_filenames = [all_train_val[i] for i in val_idx]
+
+        if self.split == "test":
+            filenames = test_filenames
+        elif self.split == "val":
+            filenames = val_filenames
+        else:
+            filenames = train_filenames
 
         # Build image paths — images may be in subdirectories
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
         images_dir = self.root / "images"
 
         for fname in filenames:
@@ -172,9 +195,21 @@ class ChestXray14Dataset(MedicalImageDataset):
 
                 self._image_paths.append(str(img_path))
                 self._image_labels.append(self._all_labels[fname])
+                self._patient_ids.append(fname.split("_")[0])
+
+        # Validate zero patient overlap between train, val, and test splits
+        if train_filenames and val_filenames:
+            train_p = [f.split("_")[0] for f in train_filenames]
+            val_p = [f.split("_")[0] for f in val_filenames]
+            test_p = [f.split("_")[0] for f in test_filenames] if test_filenames else None
+            validate_no_group_leakage(train_p, val_p, test_p, entity_name="ChestX-ray14 Patient")
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.from_numpy(self._image_labels[index])
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])

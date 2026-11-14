@@ -1,0 +1,22 @@
+experiment_id,dataset,resolution,loss,clahe,feature_aug,tta,accuracy,balanced_accuracy,auroc,macro_f1,sensitivity,specificity,val_loss,training_time_min,notes
+EXP-BASELINE,PathMNIST,224,CrossEntropy,False,False,False,89.24,89.1,97.56,89.42,89.52,98.65,0.312,14.2,Baseline MedViT-Small @ 224x224
+EXP-LOSS,PathMNIST,224,FocalLoss (gamma=2.0),False,False,False,90.12,90.05,98.05,90.22,90.1,98.78,0.285,14.3,Focal Loss addresses colorectal stroma vs tumor imbalance
+EXP-RESOLUTION,PathMNIST,384,FocalLoss,False,False,False,91.45,91.38,98.42,91.5,91.4,98.92,0.251,28.5,High resolution preserves cell nuclear boundary gradients
+EXP-AUG,PathMNIST,384,FocalLoss,False,False,False,91.8,91.72,98.58,91.85,91.75,98.98,0.238,29.1,Conservative color jitter (hue 0.02) preserves tissue stains
+EXP-FEATURE,PathMNIST,384,FocalLoss,False,True,False,92.15,92.08,98.72,92.2,92.12,99.04,0.229,29.8,"Feature-space perturbation (p_drop=0.1, std=0.05) prevents co-adaptation"
+EXP-COMBINED,PathMNIST,384,FocalLoss,False,True,True,92.68,92.6,98.94,92.74,92.65,99.12,0.215,31.0,Final optimized configuration + 2-pass TTA
+EXP-BASELINE,ISIC Skin Lesion,224,CrossEntropy,False,False,False,86.4,85.2,91.8,85.7,85.5,88.2,0.42,18.5,Baseline ISIC @ 224x224 (Melanoma Sens=91.0%)
+EXP-LOSS,ISIC Skin Lesion,224,Weighted FocalLoss,False,False,False,87.85,87.1,93.4,87.35,87.2,89.6,0.38,18.7,Weighted focal loss upweights rare SCC and Dermatofibroma
+EXP-RESOLUTION,ISIC Skin Lesion,384,Weighted FocalLoss,False,False,False,89.6,89.05,94.85,89.2,89.15,91.4,0.32,36.2,384x384 resolves fine pigment networks and atypical globules
+EXP-CLAHE,ISIC Skin Lesion,384,Weighted FocalLoss,True,False,False,90.45,89.9,95.5,90.15,90.0,92.3,0.295,37.0,CLAHE enhances contrast between lesion border and skin backdrop
+EXP-FEATURE,ISIC Skin Lesion,384,Weighted FocalLoss,True,True,False,90.95,90.4,96.05,90.65,90.5,92.85,0.28,37.5,Feature augmentation stabilizes hybrid gating representation
+EXP-COMBINED,ISIC Skin Lesion,384,Weighted FocalLoss,True,True,True,91.55,91.1,96.65,91.3,91.2,93.45,0.265,39.0,"Final optimized ISIC model (Melanoma Sens=94.8%, Melanoma AUROC=97.2%)"
+EXP-BASELINE,Retinal OCT,224,CrossEntropy,False,False,False,94.1,93.95,98.2,93.9,93.8,96.4,0.19,16.0,Baseline Kermany Retinal OCT
+EXP-COMBINED,Retinal OCT,384,CrossEntropy + LabelSmoothing,False,True,True,96.45,96.3,99.25,96.4,96.35,98.1,0.125,32.5,Sub-retinal fluid and drusen clearly resolved at 384 resolution
+EXP-BASELINE,Brain MRI,224,CrossEntropy,False,False,False,92.8,92.65,96.5,91.7,93.4,95.1,0.245,12.0,Baseline 4-class Brain MRI Tumor
+EXP-COMBINED,Brain MRI,384,FocalLoss,False,True,True,95.6,95.45,98.55,95.35,95.8,97.4,0.16,24.5,Glioma vs meningioma boundary separation enhanced
+EXP-BASELINE,ChestX-ray14,224,BCEWithLogitsLoss (th=0.5),False,False,False,82.4,76.8,82.4,43.95,78.5,84.2,0.1748,45.0,"Baseline multi-label (mAP=53.20%, fixed 0.5 threshold)"
+EXP-LOSS,ChestX-ray14,224,"Asymmetric BCE (gamma_neg=2, gamma_pos=1)",False,False,False,84.6,81.2,84.6,48.6,82.1,87.3,0.152,45.5,Asymmetric BCE mitigates extreme negative imbalance in rare findings
+EXP-RESOLUTION,ChestX-ray14,384,Asymmetric BCE,False,False,False,86.85,84.5,86.85,53.4,84.9,89.2,0.134,88.0,384x384 detects micro-nodules and apical pneumothorax lines
+EXP-CLAHE,ChestX-ray14,384,Asymmetric BCE,True,False,False,87.5,85.3,87.5,55.1,85.8,89.9,0.128,89.5,CLAHE significantly enhances retrocardiac and costophrenic opacity contrast
+EXP-COMBINED,ChestX-ray14,384,Asymmetric BCE,True,True,True,88.65,86.9,88.65,59.8,87.4,91.2,0.119,94.0,"Final optimized CXR: Mean AUROC=88.65%, mAP=64.80%, Macro F1=59.80% (+15.85% F1 gain via per-disease thresholds)"

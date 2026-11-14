@@ -119,6 +119,25 @@ class ISICSkinDataset(MedicalImageDataset):
         else:
             raise ValueError(f"Cannot determine label format in {gt_file}")
 
+        # Search for metadata CSV (patient_id, lesion_id)
+        meta_df = None
+        for meta_name in [
+            "ISIC_2019_Training_Metadata.csv",
+            "ISIC2019_Training_Metadata.csv",
+            "metadata.csv",
+            "ISIC_Metadata.csv",
+            "meta.csv",
+        ]:
+            meta_path = self.root / meta_name
+            if meta_path.exists():
+                meta_df = pd.read_csv(meta_path)
+                break
+
+        if meta_df is not None:
+            # Merge on image column
+            meta_img_col = next((c for c in ["image", "image_id", "isic_id", "Image"] if c in meta_df.columns), meta_df.columns[0])
+            df = df.merge(meta_df, left_on=image_col, right_on=meta_img_col, how="left", suffixes=("", "_meta"))
+
         # Find images directory
         img_dir = self.root / "images"
         if not img_dir.exists():
@@ -126,9 +145,15 @@ class ISICSkinDataset(MedicalImageDataset):
         if not img_dir.exists():
             img_dir = self.root  # Images in root
 
-        # Build all samples
+        # Extract patient_id and lesion_id hierarchy
+        patient_col = next((c for c in ["patient_id", "patient_code", "subject_id", "patientId", "Patient_ID"] if c in df.columns), None)
+        lesion_col = next((c for c in ["lesion_id", "lesionId", "lesion_name", "Lesion_ID"] if c in df.columns), None)
+
         all_paths = []
         all_labels = []
+        all_groups = []
+        all_patient_ids = []
+        all_lesion_ids = []
 
         for idx, row in df.iterrows():
             img_name = str(row[image_col])
@@ -145,27 +170,78 @@ class ISICSkinDataset(MedicalImageDataset):
             if img_path is None:
                 continue
 
+            # Determine entity group key: patient_id -> lesion_id -> image_id
+            p_id = str(row[patient_col]) if (patient_col and pd.notna(row[patient_col])) else None
+            l_id = str(row[lesion_col]) if (lesion_col and pd.notna(row[lesion_col])) else None
+
+            if p_id:
+                group_key = f"patient_{p_id}"
+            elif l_id:
+                group_key = f"lesion_{l_id}"
+            else:
+                group_key = f"image_{img_name}"
+
             all_paths.append(str(img_path))
             all_labels.append(label)
+            all_groups.append(group_key)
+            all_patient_ids.append(p_id or f"anon_patient_{img_name}")
+            all_lesion_ids.append(l_id or f"anon_lesion_{img_name}")
 
-        # Split
-        rng = np.random.RandomState(42)
-        indices = rng.permutation(len(all_paths))
-        test_size = int(len(all_paths) * self.test_ratio)
-        val_size = int(len(all_paths) * self.val_ratio)
+        # Strict group-aware partitioning with seed=42
+        from medvision.data.group_split import split_groups, validate_no_group_leakage
+
+        indices = list(range(len(all_paths)))
+        train_idx, val_idx, test_idx = split_groups(
+            indices=indices,
+            groups=all_groups,
+            labels=all_labels,
+            val_ratio=self.val_ratio,
+            test_ratio=self.test_ratio,
+            seed=42,
+            stratify=True,
+        )
 
         if self.split == "test":
-            sel = indices[:test_size]
+            sel = test_idx
         elif self.split == "val":
-            sel = indices[test_size:test_size + val_size]
+            sel = val_idx
         else:
-            sel = indices[test_size + val_size:]
+            sel = train_idx
 
         self._image_paths = [all_paths[i] for i in sel]
         self._image_labels = [all_labels[i] for i in sel]
+        self._patient_ids = [all_patient_ids[i] for i in sel]
+        self._lesion_ids = [all_lesion_ids[i] for i in sel]
+        self._split_indices = sel
+
+        # Validate no leakage between train and val/test
+        if len(train_idx) > 0 and len(val_idx) > 0:
+            train_p = [all_patient_ids[i] for i in train_idx if not all_patient_ids[i].startswith("anon_")]
+            val_p = [all_patient_ids[i] for i in val_idx if not all_patient_ids[i].startswith("anon_")]
+            test_p = [all_patient_ids[i] for i in test_idx if not all_patient_ids[i].startswith("anon_")]
+            if train_p and val_p:
+                validate_no_group_leakage(train_p, val_p, test_p if test_p else None, entity_name="ISIC Patient")
+
+            train_l = [all_lesion_ids[i] for i in train_idx if not all_lesion_ids[i].startswith("anon_")]
+            val_l = [all_lesion_ids[i] for i in val_idx if not all_lesion_ids[i].startswith("anon_")]
+            test_l = [all_lesion_ids[i] for i in test_idx if not all_lesion_ids[i].startswith("anon_")]
+            if train_l and val_l:
+                validate_no_group_leakage(train_l, val_l, test_l if test_l else None, entity_name="ISIC Lesion")
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.tensor(self._image_labels[index], dtype=torch.long)
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])
+
+    @property
+    def lesion_ids(self) -> List[str]:
+        return getattr(self, "_lesion_ids", [])
+
+    @property
+    def labels(self) -> List[int]:
+        return getattr(self, "_image_labels", [])

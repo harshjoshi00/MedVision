@@ -159,25 +159,58 @@ class CheXpertDataset(MedicalImageDataset):
         # Handle NaN
         labels = np.nan_to_num(labels, nan=0.0)
 
-        # Build image paths
-        paths = df["Path"].values
+        # Extract patient IDs and study IDs from paths
+        # Format: CheXpert-v1.0-small/train/patient00001/study1/view1_frontal.jpg
+        import re
+        from medvision.data.group_split import split_groups, validate_no_group_leakage
+
+        def _extract_pid(p_str: str) -> str:
+            m = re.search(r"(patient\d+)", str(p_str))
+            if m:
+                return m.group(1)
+            parts = Path(p_str).parts
+            for pt in parts:
+                if "patient" in pt.lower():
+                    return pt
+            return "anon_patient"
+
+        def _extract_sid(p_str: str) -> str:
+            pid = _extract_pid(p_str)
+            m = re.search(r"(study\d+)", str(p_str))
+            sid = m.group(1) if m else "study1"
+            return f"{pid}_{sid}"
+
+        patient_ids = [_extract_pid(p) for p in paths]
+        study_ids = [_extract_sid(p) for p in paths]
 
         if self.split in ("train", "val"):
-            # Split training data into train/val
-            rng = np.random.RandomState(42)
-            indices = rng.permutation(len(paths))
-            val_size = int(len(paths) * self.val_ratio)
+            # Group-aware split on patient level with seed=42
+            indices = list(range(len(paths)))
+            train_idx, val_idx, _ = split_groups(
+                indices=indices,
+                groups=patient_ids,
+                labels=labels,
+                val_ratio=self.val_ratio,
+                test_ratio=0.0,
+                seed=42,
+                stratify=True,
+            )
 
-            if self.split == "val":
-                indices = indices[:val_size]
-            else:
-                indices = indices[val_size:]
+            sel_idx = val_idx if self.split == "val" else train_idx
+            paths = paths[sel_idx]
+            labels = labels[sel_idx]
+            patient_ids = [patient_ids[i] for i in sel_idx]
+            study_ids = [study_ids[i] for i in sel_idx]
 
-            paths = paths[indices]
-            labels = labels[indices]
+            # Validate zero patient and study overlap between train and val
+            train_p = [patient_ids[i] for i in train_idx]
+            val_p = [patient_ids[i] for i in val_idx]
+            validate_no_group_leakage(train_p, val_p, entity_name="CheXpert Patient")
 
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
+        self._study_ids = []
 
         for i, path_str in enumerate(paths):
             # CheXpert paths are relative: CheXpert-v1.0-small/train/patient.../...
@@ -190,9 +223,19 @@ class CheXpertDataset(MedicalImageDataset):
 
             self._image_paths.append(str(img_path))
             self._image_labels.append(labels[i])
+            self._patient_ids.append(patient_ids[i])
+            self._study_ids.append(study_ids[i])
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.from_numpy(self._image_labels[index])
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])
+
+    @property
+    def study_ids(self) -> List[str]:
+        return getattr(self, "_study_ids", [])

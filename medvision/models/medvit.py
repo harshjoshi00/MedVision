@@ -74,6 +74,9 @@ class MedViTConfig:
     drop_path_rate: float = 0.1
     use_rel_pos: bool = True
     se_reduction: int = 4
+    feature_aug: bool = False
+    feature_aug_drop_prob: float = 0.1
+    feature_aug_noise_std: float = 0.05
 
     def __post_init__(self):
         assert len(self.depths) == 4, "MedViT requires exactly 4 stages"
@@ -157,7 +160,7 @@ class MedViT(nn.Module):
             config = MEDVIT_CONFIGS[config]
 
         self.config = config
-        self.num_classes = num_classes
+        self._num_classes = num_classes
 
         # Compute dimensions at each stage
         dims = [
@@ -264,8 +267,36 @@ class MedViT(nn.Module):
         else:
             self.head = nn.Identity()
 
+        # Feature-space augmentation configuration
+        self.feature_aug = getattr(config, "feature_aug", False)
+        self.feature_aug_drop_prob = getattr(config, "feature_aug_drop_prob", 0.1)
+        self.feature_aug_noise_std = getattr(config, "feature_aug_noise_std", 0.05)
+
         # Initialize weights
         self.apply(self._init_weights)
+
+    def apply_feature_augmentation(self, x: Tensor) -> Tensor:
+        """Feature-space stochastic perturbation during training.
+
+        Applies sub-manifold channel dropout and isotropic Gaussian jitter
+        to improve generalization across medical disease distributions.
+        Only active during training (`self.training == True`).
+
+        Mathematical formulation:
+            m ~ Bernoulli(1 - p_drop)
+            eps ~ Normal(0, sigma^2)
+            z_aug = (z * m / (1 - p_drop)) * (1 + eps)
+        """
+        if not self.training or not self.feature_aug:
+            return x
+
+        if self.feature_aug_drop_prob > 0:
+            mask = (torch.rand_like(x) > self.feature_aug_drop_prob).float()
+            x = x * mask / (1.0 - self.feature_aug_drop_prob)
+        if self.feature_aug_noise_std > 0:
+            noise = torch.randn_like(x) * self.feature_aug_noise_std
+            x = x * (1.0 + noise)
+        return x
 
     def _init_weights(self, m: nn.Module):
         """Initialize model parameters following best practices for ViTs."""
@@ -283,8 +314,17 @@ class MedViT(nn.Module):
 
     @property
     def feature_dim(self) -> int:
-        """Dimension of the output feature vector (before classification head)."""
+        """Return the dimension of the final feature representation."""
         return self.dims[3]
+
+    @property
+    def num_classes(self) -> int:
+        """Return the number of output classes."""
+        if isinstance(self.head, nn.Sequential):
+            return self.head[-1].out_features
+        elif isinstance(self.head, nn.Linear):
+            return self.head.out_features
+        return 0
 
     def get_stage_dims(self) -> List[int]:
         """Return feature dimensions at each stage (useful for FPN/UNet decoders)."""
@@ -328,6 +368,9 @@ class MedViT(nn.Module):
         x = self.norm(x)  # (B, 49, 8D)
         x = x.transpose(1, 2)  # (B, 8D, 49)
         x = self.avgpool(x).squeeze(-1)  # (B, 8D)
+
+        # Feature-space augmentation (active only during training)
+        x = self.apply_feature_augmentation(x)
 
         return x
 

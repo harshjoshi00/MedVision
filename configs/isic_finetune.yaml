@@ -1,0 +1,44 @@
+# MedVision — ISIC Skin Lesion Fine-Tuning Configuration
+# RTX 4070 CUDA Optimized
+
+hardware:
+  gpu: "NVIDIA GeForce RTX 4070"
+  vram_gb: 12.0
+  device: "cuda:0"
+  amp: true
+  fp16: true
+
+model:
+  name: "medvit_base"
+  img_size: 384
+  num_classes: 8
+  feature_aug: true
+  feature_aug_drop_prob: 0.1
+  feature_aug_noise_std: 0.05
+
+freeze_strategy:
+  stage_a:
+    frozen: ["stem", "stage1", "downsample1"]
+    trainable: ["stage2", "downsample2", "stage3", "downsample3", "stage4", "norm", "head"]
+  stage_b:
+    frozen: ["stem"]
+    trainable: ["stage1", "downsample1", "stage2", "downsample2", "stage3", "downsample3", "stage4", "norm", "head"]
+
+learning_rates:
+  stage1: 5.0e-7
+  stage2: 1.0e-6
+  stage3: 2.0e-6
+  stage4: 5.0e-6
+  head: 2.0e-5
+
+training:
+  batch_size: 8
+  grad_accumulation_steps: 2
+  effective_batch_size: 16
+  optimizer: "AdamW"
+  weight_decay: 0.05
+  loss: "Class-Weighted Multi-Class Focal Loss (gamma=2.0)"
+  melanoma_weight_multiplier: 1.25
+  clahe: true
+  clahe_clip_limit: 4.0
+  seed: 42

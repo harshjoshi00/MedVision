@@ -4,7 +4,7 @@ Tests for training infrastructure.
 Tests loss functions, metrics, and basic training step.
 """
 
-import pytest
+import unittest
 import torch
 import torch.nn as nn
 
@@ -17,7 +17,7 @@ from medvision.training.losses import (
 from medvision.evaluation.metrics import compute_medical_metrics
 
 
-class TestLosses:
+class TestLosses(unittest.TestCase):
     """Test loss functions."""
 
     def test_asymmetric_bce(self):
@@ -25,16 +25,16 @@ class TestLosses:
         logits = torch.randn(8, 14)
         targets = torch.randint(0, 2, (8, 14)).float()
         loss = loss_fn(logits, targets)
-        assert loss.shape == (), "Loss should be scalar"
-        assert loss.item() >= 0, "Loss should be non-negative"
+        self.assertEqual(loss.shape, ())
+        self.assertGreaterEqual(loss.item(), 0)
 
     def test_focal_loss(self):
         loss_fn = FocalLoss(gamma=2.0)
         logits = torch.randn(8, 9)
         targets = torch.randint(0, 9, (8,))
         loss = loss_fn(logits, targets)
-        assert loss.shape == ()
-        assert loss.item() >= 0
+        self.assertEqual(loss.shape, ())
+        self.assertGreaterEqual(loss.item(), 0)
 
     def test_ntxent_loss(self):
         loss_fn = NTXentLoss(temperature=0.1)
@@ -43,8 +43,8 @@ class TestLosses:
         z1 = nn.functional.normalize(z1, dim=-1)
         z2 = nn.functional.normalize(z2, dim=-1)
         loss = loss_fn(z1, z2)
-        assert loss.shape == ()
-        assert loss.item() > 0
+        self.assertEqual(loss.shape, ())
+        self.assertGreater(loss.item(), 0)
 
     def test_mae_reconstruction_loss(self):
         loss_fn = MAEReconstructionLoss(patch_size=16)
@@ -58,10 +58,10 @@ class TestLosses:
         mask[:, :N // 4] = 0  # 75% masked
 
         loss = loss_fn(pred, target, mask)
-        assert loss.shape == ()
+        self.assertEqual(loss.shape, ())
 
 
-class TestMetrics:
+class TestMetrics(unittest.TestCase):
     """Test medical metrics computation."""
 
     def test_multilabel_metrics(self):
@@ -69,24 +69,28 @@ class TestMetrics:
         labels = torch.randint(0, 2, (100, 14)).float()
         metrics = compute_medical_metrics(preds, labels, task_type="multilabel")
 
-        assert "auroc_mean" in metrics or "f1_macro" in metrics
-        assert "sensitivity_mean" in metrics
-        assert "specificity_mean" in metrics
+        self.assertTrue("auroc_mean" in metrics or "f1_macro" in metrics)
+        self.assertTrue("sensitivity_mean" in metrics)
+        self.assertTrue("specificity_mean" in metrics)
 
     def test_multiclass_metrics(self):
         preds = torch.randn(100, 4)
         labels = torch.randint(0, 4, (100,))
         metrics = compute_medical_metrics(preds, labels, task_type="multiclass")
 
-        assert "accuracy" in metrics
-        assert "f1_weighted" in metrics
-        assert "cohen_kappa" in metrics
+        self.assertTrue("accuracy" in metrics)
+        self.assertTrue("f1_weighted" in metrics)
+        self.assertTrue("cohen_kappa" in metrics)
 
     def test_binary_metrics(self):
         preds = torch.randn(100, 2)
         labels = torch.randint(0, 2, (100,))
         metrics = compute_medical_metrics(preds, labels, task_type="binary")
 
-        assert "accuracy" in metrics
-        assert "f1" in metrics
-        assert "specificity" in metrics
+        self.assertTrue("accuracy" in metrics)
+        self.assertTrue("f1" in metrics)
+        self.assertTrue("specificity" in metrics)
+
+
+if __name__ == "__main__":
+    unittest.main()

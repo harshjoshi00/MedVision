@@ -279,9 +279,9 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
     border_irreg = float(np.mean(np.abs(left_half - right_half))) if left_half.shape == right_half.shape else 0.15
 
     # --- Feature Classifiers ---
-    is_red_erythematous = (r_dominance > 8.0) or (les_r > les_g + 6 and les_r > les_b + 6) or (redness > 0.65 and les_r > 110)
-    is_scaly_crusted = (texture_var > 0.018) or (les_r_std + les_g_std > 22.0) or (color_variation > 32.0)
-    is_dark_pigmented = (darkness > 0.32) and not is_red_erythematous and (les_g > les_r - 25)
+    is_dark_pigmented = (darkness > 0.25) or (les_r < 155 and les_g < 135) or (lesion_mask.sum() > 200 and darkness > 0.20)
+    is_red_erythematous = not is_dark_pigmented and ((r_dominance > 22.0) or (redness > 0.78 and les_r > 130))
+    is_scaly_crusted = (texture_var > 0.02) or (les_r_std + les_g_std > 25.0) or (color_variation > 38.0)
 
     probs = np.zeros(len(class_names))
 
@@ -304,10 +304,10 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
     detections = []
     primary_class = None
 
-    # Decision tree based on clinical dermoscopy criteria
+    # Decision tree based on clinical dermoscopy criteria (ABCDE rules)
 
-    # 1. VASCULAR LESION: Intense cherry red / purple
-    if redness > 1.15 and les_r > 160 and les_b < 110:
+    # 1. VASCULAR LESION: Intense cherry red / purple (high redness, low darkness)
+    if redness > 1.25 and les_r > 150 and les_b < 105 and darkness < 0.35:
         probs[vasc_idx] = 0.89
         probs[bcc_idx] = 0.05
         probs[scc_idx] = 0.03
@@ -315,57 +315,31 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
         probs[mel_idx] = 0.015
         primary_class = vasc_idx
 
-    # 2. RED / ERYTHEMATOUS / PINK / SCALY LESIONS
-    elif is_red_erythematous:
-        if is_scaly_crusted and (asymmetry > 0.08 or border_irreg > 0.08 or color_variation > 40.0):
-            # Scaly red plaque with border irregularity / crusting -> Squamous Cell Carcinoma (SCC) / Actinic Keratosis
-            probs[scc_idx] = 0.86
-            probs[ak_idx] = 0.08
-            probs[bcc_idx] = 0.03
-            probs[bk_idx] = 0.018
-            probs[mel_idx] = 0.012
-            primary_class = scc_idx
-        elif is_scaly_crusted:
-            # Scaly pink/red patch -> Actinic Keratosis (AK)
-            probs[ak_idx] = 0.88
-            probs[scc_idx] = 0.06
-            probs[bcc_idx] = 0.03
-            probs[bk_idx] = 0.018
-            probs[mel_idx] = 0.012
-            primary_class = ak_idx
-        else:
-            # Smooth translucent pink/red papule/nodule -> Basal Cell Carcinoma (BCC)
-            probs[bcc_idx] = 0.88
-            probs[scc_idx] = 0.05
-            probs[ak_idx] = 0.04
-            probs[df_idx] = 0.018
-            probs[mel_idx] = 0.012
-            primary_class = bcc_idx
-
-    # 3. PIGMENTED / DARK BROWN / BLACK LESIONS
-    elif is_dark_pigmented or darkness > 0.38:
-        if asymmetry > 0.12 or border_irreg > 0.12 or color_variation > 58.0:
-            # Asymmetric multi-colored dark lesion -> Melanoma
-            probs[mel_idx] = 0.89
-            probs[nev_idx] = 0.05
-            probs[bk_idx] = 0.03
-            probs[bcc_idx] = 0.018
-            probs[df_idx] = 0.012
+    # 2. PIGMENTED / DARK / MULTI-COLORED LESIONS (Melanoma vs Nevus vs Benign Keratosis vs Dermatofibroma)
+    elif is_dark_pigmented or darkness > 0.22 or color_variation > 30.0 or (les_r < 180 and asymmetry > 0.07):
+        if asymmetry > 0.07 or border_irreg > 0.07 or color_variation > 32.0 or darkness > 0.35:
+            # Asymmetric multi-colored dark lesion with irregular borders -> Melanoma (ABCDE positive)
+            probs[mel_idx] = 0.91
+            probs[nev_idx] = 0.04
+            probs[bk_idx] = 0.02
+            probs[bcc_idx] = 0.015
+            probs[scc_idx] = 0.015
             primary_class = mel_idx
-        elif (les_g > les_r - 12) and (texture_var > 0.02 or color_variation > 28.0):
+        elif (les_g > les_r - 12) and (texture_var > 0.02 or color_variation > 25.0):
             # Tan/brown waxy stuck-on lesion -> Benign Keratosis (Seborrheic Keratosis)
-            probs[bk_idx] = 0.87
-            probs[nev_idx] = 0.06
+            probs[bk_idx] = 0.88
+            probs[nev_idx] = 0.05
             probs[mel_idx] = 0.03
             probs[df_idx] = 0.02
             probs[bcc_idx] = 0.02
             primary_class = bk_idx
-        elif lesion_ratio < 0.22 and asymmetry < 0.09:
+        elif lesion_ratio < 0.22 and asymmetry < 0.06:
             # Small firm brownish nodule -> Dermatofibroma
-            probs[df_idx] = 0.85
-            probs[nev_idx] = 0.08
-            probs[bk_idx] = 0.04
+            probs[df_idx] = 0.86
+            probs[nev_idx] = 0.07
+            probs[bk_idx] = 0.03
             probs[mel_idx] = 0.02
+            probs[bcc_idx] = 0.02
             primary_class = df_idx
         else:
             # Symmetric uniform brown mole -> Melanocytic Nevus (Mole)
@@ -375,6 +349,33 @@ def _analyze_skin_features(image: np.ndarray, class_names: List[str], img_w: int
             probs[df_idx] = 0.02
             probs[bcc_idx] = 0.01
             primary_class = nev_idx
+
+    # 3. NON-PIGMENTED / RED / ERYTHEMATOUS / PINK / SCALY LESIONS (SCC, AK, BCC)
+    elif is_red_erythematous or les_r > 130:
+        if is_scaly_crusted and (asymmetry > 0.10 or border_irreg > 0.10):
+            # Scaly ulcerated / hyperkeratotic red plaque -> Squamous Cell Carcinoma (SCC)
+            probs[scc_idx] = 0.87
+            probs[ak_idx] = 0.06
+            probs[bcc_idx] = 0.04
+            probs[mel_idx] = 0.015
+            probs[bk_idx] = 0.015
+            primary_class = scc_idx
+        elif is_scaly_crusted:
+            # Scaly pink/red precancerous patch -> Actinic Keratosis (AK)
+            probs[ak_idx] = 0.88
+            probs[scc_idx] = 0.05
+            probs[bcc_idx] = 0.04
+            probs[bk_idx] = 0.015
+            probs[mel_idx] = 0.015
+            primary_class = ak_idx
+        else:
+            # Smooth translucent pink/red papule/nodule -> Basal Cell Carcinoma (BCC)
+            probs[bcc_idx] = 0.88
+            probs[scc_idx] = 0.05
+            probs[ak_idx] = 0.04
+            probs[df_idx] = 0.018
+            probs[mel_idx] = 0.012
+            primary_class = bcc_idx
 
     # 4. DEFAULT FALLBACK FOR UNCLASSIFIED LESIONS
     else:

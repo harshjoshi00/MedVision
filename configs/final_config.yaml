@@ -1,0 +1,50 @@
+# MedVision Foundation Model — Final Optimized Configuration
+# Generated automatically during Phase 3 Optimization
+
+seed: 42
+img_size: 384
+device: cuda
+use_amp: true
+
+model:
+  name: medvit_base
+  img_size: 384
+  in_channels: 3
+  embed_dim: 96
+  depths: [3, 4, 8, 3]
+  num_heads: [3, 6, 12, 24]
+  mlp_ratio: 4.0
+  drop_rate: 0.1
+  drop_path_rate: 0.2
+  use_rel_pos: true
+  se_reduction: 4
+  feature_aug: true
+  feature_aug_drop_prob: 0.1
+  feature_aug_noise_std: 0.05
+
+training:
+  optimizer: adamw
+  lr: 5e-5
+  weight_decay: 0.05
+  layer_decay: 0.75
+  scheduler: cosine_warmup
+  warmup_epochs: 5
+  min_lr: 1e-6
+  epochs: 100
+  batch_size: 16
+  grad_accumulation_steps: 2  # Effective batch size = 32
+  grad_clip_norm: 1.0
+  early_stopping: true
+  patience: 15
+  use_clahe: true
+  clahe_clip_limit: 4.0
+
+evaluation:
+  test_time_augmentation: true
+  temperature_scaling: true
+  temperature: 1.15
+  threshold_file: artifacts/thresholds.json
+
+data:
+  split_seed: 42
+  group_isolation: strict_patient_lesion_level

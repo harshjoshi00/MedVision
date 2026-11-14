@@ -88,6 +88,7 @@ class BrainMRIDataset(MedicalImageDataset):
 
         self._image_paths = []
         self._image_labels = []
+        self._patient_ids = []
 
         valid_extensions = (".jpeg", ".jpg", ".png", ".tif", ".tiff", ".bmp", ".dcm")
 
@@ -113,9 +114,16 @@ class BrainMRIDataset(MedicalImageDataset):
                 if img_path.suffix.lower() in valid_extensions:
                     self._image_paths.append(str(img_path))
                     self._image_labels.append(class_idx)
+                    stem = img_path.stem
+                    pid = stem.rsplit("_", 1)[0] if "_" in stem else stem
+                    self._patient_ids.append(pid)
 
     def _get_image_path(self, index: int) -> str:
         return self._image_paths[index]
 
     def _get_label(self, index: int) -> Tensor:
         return torch.tensor(self._image_labels[index], dtype=torch.long)
+
+    @property
+    def patient_ids(self) -> List[str]:
+        return getattr(self, "_patient_ids", [])
